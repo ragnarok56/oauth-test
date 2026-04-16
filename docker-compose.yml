@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  db-provider:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: provider_db
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    volumes:
+      - provider_db_data:/var/lib/postgresql/data
+
+  provider:
+    build: ./provider
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./provider:/app
+    ports:
+      - "8000:8000"
+    environment:
+      - DEBUG=1
+      - DATABASE_URL=postgres://user:password@db-provider:5432/provider_db
+      - SECRET_KEY=provider-secret-key
+    depends_on:
+      - db-provider
+
+  db-client:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: client_db
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    volumes:
+      - client_db_data:/var/lib/postgresql/data
+
+  client:
+    build: ./client
+    command: python manage.py runserver 0.0.0.0:8001
+    volumes:
+      - ./client:/app
+    ports:
+      - "8001:8001"
+    environment:
+      - DEBUG=1
+      - DATABASE_URL=postgres://user:password@db-client:5432/client_db
+      - SECRET_KEY=client-secret-key
+    depends_on:
+      - db-client
+
+  ui:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./ui:/app
+      - /app/node_modules
+    environment:
+      - VITE_PROVIDER_URL=http://localhost:8000
+      - VITE_CLIENT_URL=http://localhost:8001
+
+volumes:
+  provider_db_data:
+  client_db_data:
