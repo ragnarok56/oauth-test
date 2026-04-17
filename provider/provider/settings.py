@@ -107,6 +107,7 @@ OAUTH2_PROVIDER = {
     'OIDC_RSA_PRIVATE_KEY': OIDC_RSA_PRIVATE_KEY,
     'OAUTH2_VALIDATOR_CLASS': 'provider.validators.CustomOAuth2Validator',
     'REFRESH_TOKEN_EXPIRE_SECONDS': 86400, # 24 hours
+    'ROTATE_REFRESH_TOKEN': True,
     'SCOPES': {
         'openid': 'OpenID Connect scope',
         'profile': 'Profile scope',
