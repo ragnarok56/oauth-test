@@ -12,15 +12,14 @@ def logout_view(request):
 def me(request):
     if not request.user.is_authenticated:
         return JsonResponse({'error': 'Not authenticated'}, status=401)
-    
+
     try:
         social = request.user.social_auth.get(provider='custom-oidc')
         # extra_data usually stores auth_time and expires_in
         expires_in = social.extra_data.get('expires_in', 0)
-        # Use refreshed_at if available, otherwise auth_time (OIDC only)
-        refreshed_at = social.extra_data.get('refreshed_at', social.extra_data.get('auth_time', 0))
-        expires_at = refreshed_at + expires_in
-        
+        auth_time = social.extra_data.get('auth_time', 0)
+        expires_at = auth_time + expires_in
+
         return JsonResponse({
             'username': request.user.username,
             'email': request.user.email,

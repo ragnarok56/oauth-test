@@ -96,7 +96,14 @@ LOGIN_REDIRECT_URL = 'http://localhost:5173/'
 SOCIAL_AUTH_SANITIZE_REDIRECTS = False
 
 # Buffer in seconds before token expires to trigger a refresh
-TOKEN_REFRESH_BUFFER_SECONDS = 270
+TOKEN_REFRESH_BUFFER_SECONDS = 275
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'token_refresh_cache',
+    }
+}
 
 # Store tokens in extra_data
 SOCIAL_AUTH_ID_TOKEN_MAX_AGE = 3600

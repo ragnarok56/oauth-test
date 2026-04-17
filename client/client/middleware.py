@@ -1,6 +1,7 @@
 import time
 from django.contrib.auth import logout
 from django.conf import settings
+from django.core.cache import cache
 from social_django.utils import load_strategy, load_backend
 
 class TokenRefreshMiddleware:
@@ -11,23 +12,35 @@ class TokenRefreshMiddleware:
         if request.user.is_authenticated:
             try:
                 social = request.user.social_auth.get(provider='custom-oidc')
-                
-                # extra_data contains 'expires_in' and 'auth_time'
                 expires_in = social.extra_data.get('expires_in', 300)
-                # Use refreshed_at if available, otherwise auth_time (OIDC only)
-                refreshed_at = social.extra_data.get('refreshed_at', social.extra_data.get('auth_time', 0))
+                auth_time = social.extra_data.get('auth_time', 0)
                 
                 buffer = getattr(settings, 'TOKEN_REFRESH_BUFFER_SECONDS', 60)
-                
-                # print(f"Middleware: {request.user.username} expires_in={expires_in}, refreshed_at={refreshed_at}, now={int(time.time())}, buffer={buffer}")
 
                 # Check if expired or near expiry
-                if refreshed_at + expires_in < time.time() + buffer:
-                    print(f"Middleware: Token near expiry for {request.user.username}, refreshing using social-auth...")
-                    self.refresh_social_token(request, social)
+                if auth_time + expires_in < time.time() + buffer:
+                    lock_key = f"refresh_lock_{request.user.id}"
+                    
+                    # Try to get lock (Request A)
+                    if cache.add(lock_key, 1, timeout=30):
+                        try:
+                            print(f"Middleware: Lock acquired for {request.user.username}, refreshing...")
+                            self.refresh_social_token(request, social)
+                        finally:
+                            cache.delete(lock_key)
+                    else:
+                        # Someone else has the lock (Request B), wait and retry
+                        print(f"Middleware: Refresh in progress for {request.user.username}, waiting...")
+                        for _ in range(5): # retry 5 times
+                            time.sleep(0.5) # wait 500ms
+                            # Reload from DB to see if it's updated
+                            social.refresh_from_db()
+                            new_auth_time = social.extra_data.get('auth_time', 0)
+                            if new_auth_time > auth_time:
+                                print(f"Middleware: Refresh detected by another process for {request.user.username}.")
+                                break
 
             except Exception as e:
-                # If no social auth or refresh fails
                 print(f"Middleware Error: {e}")
 
         response = self.get_response(request)
@@ -40,8 +53,8 @@ class TokenRefreshMiddleware:
         try:
             # social-auth refresh_token updates extra_data automatically
             social.refresh_token(strategy)
-            # Update our custom anchor point
-            social.extra_data['refreshed_at'] = int(time.time())
+            # Update auth_time to current timestamp to track latest refresh
+            social.extra_data['auth_time'] = int(time.time())
             social.save()
             print("Middleware: Token refreshed successfully.")
         except Exception as refresh_err:

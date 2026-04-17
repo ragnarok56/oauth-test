@@ -106,6 +106,7 @@ OAUTH2_PROVIDER = {
     'PKCE_REQUIRED': True,
     'OIDC_RSA_PRIVATE_KEY': OIDC_RSA_PRIVATE_KEY,
     'OAUTH2_VALIDATOR_CLASS': 'provider.validators.CustomOAuth2Validator',
+    'REFRESH_TOKEN_EXPIRE_SECONDS': 86400, # 24 hours
     'SCOPES': {
         'openid': 'OpenID Connect scope',
         'profile': 'Profile scope',
