@@ -1,10 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 
-const PROVIDER_URL = 'http://localhost:8000';
 const CLIENT_BACKEND_URL = 'http://localhost:8001';
-const REDIRECT_URI = 'http://localhost:5173/callback';
-const CLIENT_ID = 'client-id';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -25,39 +22,14 @@ function App() {
     }
   };
 
-  const login = async () => {
-    try {
-      const response = await axios.get(`${CLIENT_BACKEND_URL}/auth/login-url/`, { withCredentials: true });
-      window.location.href = response.data.url;
-    } catch (err) {
-      console.error("Failed to get login URL", err);
-    }
+  const login = () => {
+    // Standard server-side flow: redirect to backend which redirects to provider
+    window.location.href = `${CLIENT_BACKEND_URL}/auth/login/custom-oidc/`;
   };
 
   const logout = async () => {
     await axios.post(`${CLIENT_BACKEND_URL}/logout/`, {}, { withCredentials: true });
     setUser(null);
-  };
-
-  // Handle callback
-  useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const code = urlParams.get('code');
-    if (code && window.location.pathname === '/callback') {
-      exchangeCode(code);
-    }
-  }, []);
-
-  const exchangeCode = async (code) => {
-    try {
-      setLoading(true);
-      await axios.post(`${CLIENT_BACKEND_URL}/auth/callback/`, { code }, { withCredentials: true });
-      window.history.replaceState({}, document.title, "/");
-      await checkAuth();
-    } catch (err) {
-      console.error("Failed to exchange code", err);
-      setLoading(false);
-    }
   };
 
   if (loading) return <div>Loading...</div>;
@@ -84,7 +56,6 @@ function Dashboard() {
 
   const fetchData = async () => {
     try {
-      // This call should trigger silent refresh if needed
       const response = await axios.get(`${CLIENT_BACKEND_URL}/me/`, { withCredentials: true });
       setData(response.data);
     } catch (err) {
@@ -98,7 +69,7 @@ function Dashboard() {
   return (
     <div>
       <h3>Dashboard</h3>
-      <button onClick={fetchData}>Fetch Protected Data</button>
+      <button onClick={fetchData}>Fetch Protected Data (Triggers Silent Refresh if needed)</button>
       {data && <pre>{JSON.stringify(data, null, 2)}</pre>}
     </div>
   );

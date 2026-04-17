@@ -79,7 +79,39 @@ CORS_ALLOW_CREDENTIALS = True
 
 SOCIAL_AUTH_CUSTOM_OIDC_KEY = 'client-id'
 SOCIAL_AUTH_CUSTOM_OIDC_SECRET = 'client-secret'
-SOCIAL_AUTH_CUSTOM_OIDC_OIDC_ENDPOINT = 'http://localhost:8000'
+# Internal OIDC endpoint for discovery (server-to-server)
+SOCIAL_AUTH_CUSTOM_OIDC_OIDC_ENDPOINT = 'http://provider:8000'
+# External Authorization URL for browser redirect
+SOCIAL_AUTH_CUSTOM_OIDC_AUTHORIZATION_URL = 'http://localhost:8000/o/authorize/'
+# Internal URLs for server-to-server calls
+SOCIAL_AUTH_CUSTOM_OIDC_ACCESS_TOKEN_URL = 'http://provider:8000/o/token/'
+SOCIAL_AUTH_CUSTOM_OIDC_USERINFO_URL = 'http://provider:8000/userinfo/'
+SOCIAL_AUTH_CUSTOM_OIDC_JWKS_URI = 'http://provider:8000/.well-known/jwks.json'
+SOCIAL_AUTH_CUSTOM_OIDC_USE_PKCE = True
+SOCIAL_AUTH_CUSTOM_OIDC_PKCE_CODE_CHALLENGE_METHOD = 'S256'
+
+SESSION_COOKIE_NAME = 'client_sessionid'
+
+LOGIN_REDIRECT_URL = 'http://localhost:5173/'
+SOCIAL_AUTH_SANITIZE_REDIRECTS = False
+
+# Buffer in seconds before token expires to trigger a refresh
+TOKEN_REFRESH_BUFFER_SECONDS = 270
+
+# Store tokens in extra_data
+SOCIAL_AUTH_ID_TOKEN_MAX_AGE = 3600
+
+SOCIAL_AUTH_PIPELINE = (
+    'social_core.pipeline.social_auth.social_details',
+    'social_core.pipeline.social_auth.social_uid',
+    'social_core.pipeline.social_auth.auth_allowed',
+    'social_core.pipeline.social_auth.social_user',
+    'social_core.pipeline.user.get_username',
+    'social_core.pipeline.user.create_user',
+    'social_core.pipeline.social_auth.associate_user',
+    'social_core.pipeline.social_auth.load_extra_data',
+    'social_core.pipeline.user.user_details',
+)
 
 # Session settings for React UI
 SESSION_COOKIE_SAMESITE = 'Lax'

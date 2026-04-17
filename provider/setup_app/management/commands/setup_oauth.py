@@ -23,9 +23,10 @@ class Command(BaseCommand):
                 client_secret='client-secret',
                 client_type=Application.CLIENT_CONFIDENTIAL,
                 authorization_grant_type=Application.GRANT_AUTHORIZATION_CODE,
-                redirect_uris='http://localhost:5173/callback',
+                redirect_uris='http://localhost:8001/auth/complete/custom-oidc/',
                 name='React UI Client',
                 user=User.objects.get(username='admin'),
                 skip_authorization=True, # For smoother demo
+                algorithm='RS256',
             )
             self.stdout.write(self.style.SUCCESS('OAuth Application created'))
