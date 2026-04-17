@@ -3,6 +3,8 @@ from django.contrib.auth import logout
 from django.conf import settings
 from django.core.cache import cache
 from social_django.utils import load_strategy, load_backend
+from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type, retry_if_result
+import requests
 
 class TokenRefreshMiddleware:
     def __init__(self, get_response):
@@ -29,16 +31,9 @@ class TokenRefreshMiddleware:
                         finally:
                             cache.delete(lock_key)
                     else:
-                        # Someone else has the lock (Request B), wait and retry
-                        print(f"Middleware: Refresh in progress for {request.user.username}, waiting...")
-                        for _ in range(5): # retry 5 times
-                            time.sleep(0.5) # wait 500ms
-                            # Reload from DB to see if it's updated
-                            social.refresh_from_db()
-                            new_auth_time = social.extra_data.get('auth_time', 0)
-                            if new_auth_time > auth_time:
-                                print(f"Middleware: Refresh detected by another process for {request.user.username}.")
-                                break
+                        # Someone else has the lock (Request B), wait using tenacity
+                        print(f"Middleware: Refresh in progress for {request.user.username}, waiting with tenacity backoff...")
+                        self.wait_for_refresh(social, auth_time)
 
             except Exception as e:
                 print(f"Middleware Error: {e}")
@@ -46,6 +41,24 @@ class TokenRefreshMiddleware:
         response = self.get_response(request)
         return response
 
+    @retry(
+        stop=stop_after_attempt(6),
+        wait=wait_exponential(multiplier=0.1, min=0.1, max=4),
+        retry=retry_if_result(lambda res: res is False)
+    )
+    def wait_for_refresh(self, social, old_auth_time):
+        social.refresh_from_db()
+        found_update = social.extra_data.get('auth_time', 0) > old_auth_time
+        if found_update:
+            print(f"Middleware: Refresh detected for {social.user.username} via wait_for_refresh.")
+        return found_update
+
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        retry=retry_if_exception_type(requests.RequestException),
+        reraise=True
+    )
     def refresh_social_token(self, request, social):
         strategy = load_strategy(request)
         backend = load_backend(strategy, 'custom-oidc', redirect_uri=None)
@@ -58,5 +71,9 @@ class TokenRefreshMiddleware:
             social.save()
             print("Middleware: Token refreshed successfully.")
         except Exception as refresh_err:
-            print(f"Middleware: Refresh failed: {refresh_err}")
+            if isinstance(refresh_err, requests.RequestException):
+                print(f"Middleware: Refresh connection error, retrying... {refresh_err}")
+                raise refresh_err
+            
+            print(f"Middleware: Refresh failed (critical): {refresh_err}")
             logout(request)
